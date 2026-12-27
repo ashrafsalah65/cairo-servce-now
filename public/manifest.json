@@ -1,0 +1,19 @@
+{
+  "name": "CairoServce Now",
+  "short_name": "CairoServce",
+  "description": "Cairo International Airport Customer Service Operations App by Ashraf Salah",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#003B73",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
