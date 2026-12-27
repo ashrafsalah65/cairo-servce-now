@@ -8,11 +8,13 @@ import {
   Plus,
   Check,
   X,
+  Trash2,
+  UserRoundCog,
 } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { EMOJI_QUICK_SET } from '../data/seed';
-import { WORK_LOCATIONS, buildWhatsAppUrl } from '../utils/helpers';
-import type { Greeting, UserAccount, VacationRequest, WorkLocation } from '../types';
+import { JOB_TITLES, WORK_LOCATIONS, buildWhatsAppUrl, todayISO } from '../utils/helpers';
+import type { Greeting, JobTitle, UserAccount, VacationRequest, WorkLocation } from '../types';
 import { QuickModal } from './QuickModal';
 
 export const PeopleTab: React.FC = () => {
@@ -25,8 +27,11 @@ export const PeopleTab: React.FC = () => {
     vacations,
     greetings,
     updateColleague,
+    deleteColleague,
+    replaceColleague,
     addColleagueUpdateRequest,
     applyColleagueUpdateRequest,
+    register,
     addVacationRequest,
     reviewVacation,
     addGreeting,
@@ -36,9 +41,28 @@ export const PeopleTab: React.FC = () => {
 
   // Edit colleague modal
   const [editUser, setEditUser] = useState<UserAccount | null>(null);
+  const [eName, setEName] = useState('');
+  const [eJobTitle, setEJobTitle] = useState<JobTitle>('Employee');
   const [ePhone, setEPhone] = useState('');
+  const [eSecondaryPhone, setESecondaryPhone] = useState('');
+  const [eLandline, setELandline] = useState('');
   const [eLoc, setELoc] = useState<WorkLocation>('Terminal 3');
   const [eShift, setEShift] = useState('');
+  const [eDutyDate, setEDutyDate] = useState(todayISO());
+  const [ePassword, setEPassword] = useState('');
+  const [eSecurity, setESecurity] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [replaceMode, setReplaceMode] = useState(false);
+
+  // Add new colleague modal (for managers)
+  const [addOpen, setAddOpen] = useState(false);
+  const [nName, setNName] = useState('');
+  const [nJobTitle, setNJobTitle] = useState<JobTitle>('Employee');
+  const [nLoc, setNLoc] = useState<WorkLocation>('Terminal 3');
+  const [nPhone, setNPhone] = useState('');
+  const [nAltPhone, setNAltPhone] = useState('');
+  const [nLandline, setNLandline] = useState('');
+  const [nSecurity, setNSecurity] = useState('');
 
   // Vacation modal
   const [vacOpen, setVacOpen] = useState(false);
@@ -67,20 +91,41 @@ export const PeopleTab: React.FC = () => {
 
   const openEdit = (u: UserAccount) => {
     setEditUser(u);
+    setEName(u.name);
+    setEJobTitle(u.jobTitle);
     setEPhone(u.primaryPhone);
+    setESecondaryPhone(u.secondaryPhone || '');
+    setELandline(u.landline || '');
     setELoc(u.workLocation);
     setEShift(u.shiftSchedule);
+    setEDutyDate(u.dutyDate || todayISO());
+    setEPassword(u.password);
+    setESecurity(u.securityStatement);
+    setConfirmDelete(false);
+    setReplaceMode(false);
   };
 
   const handleSaveEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editUser) return;
     if (isManager) {
-      updateColleague(editUser.id, {
+      const payload: Partial<UserAccount> = {
+        name: eName.trim() || editUser.name,
+        jobTitle: eJobTitle,
         primaryPhone: ePhone.trim(),
+        secondaryPhone: eSecondaryPhone.trim(),
+        landline: eLandline.trim(),
         workLocation: eLoc,
         shiftSchedule: eShift.trim(),
-      });
+        dutyDate: eDutyDate,
+        password: ePassword || editUser.password,
+        securityStatement: eSecurity.trim() || editUser.securityStatement,
+      };
+      if (replaceMode) {
+        replaceColleague(editUser.id, payload);
+      } else {
+        updateColleague(editUser.id, payload);
+      }
     } else {
       addColleagueUpdateRequest({
         colleagueId: editUser.id,
@@ -91,6 +136,35 @@ export const PeopleTab: React.FC = () => {
       });
     }
     setEditUser(null);
+  };
+
+  const handleDeleteUser = () => {
+    if (!editUser) return;
+    const res = deleteColleague(editUser.id);
+    if (res.ok) setEditUser(null);
+  };
+
+  const handleAddColleague = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nName.trim() || !nPhone.trim()) return;
+    const res = register({
+      name: nName.trim(),
+      jobTitle: nJobTitle,
+      workLocation: nLoc,
+      primaryPhone: nPhone.trim(),
+      secondaryPhone: nAltPhone.trim(),
+      landline: nLandline.trim(),
+      password: '123',
+      securityStatement: nSecurity.trim() || 'CAI-STAFF',
+    });
+    if (res.ok) {
+      setNName('');
+      setNPhone('');
+      setNAltPhone('');
+      setNLandline('');
+      setNSecurity('');
+      setAddOpen(false);
+    }
   };
 
   const handleAddVacation = (e: React.FormEvent) => {
@@ -159,6 +233,17 @@ export const PeopleTab: React.FC = () => {
 
       {sub === 'colleagues' && (
         <div className="space-y-3">
+          {isManager && (
+            <button
+              type="button"
+              onClick={() => setAddOpen(true)}
+              className="w-full rounded-2xl bg-cairo-800 text-white py-3 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-soft hover:bg-cairo-700 transition"
+            >
+              <Plus className="w-4 h-4" />
+              Add New Colleague / إضافة زميل جديد
+            </button>
+          )}
+
           {colleagueUpdates.filter((r) => r.status === 'Pending').length > 0 && (
             <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 space-y-2">
               <div className="text-[11px] font-extrabold text-amber-900">
@@ -203,6 +288,7 @@ export const PeopleTab: React.FC = () => {
                     <div className="text-[11px] font-semibold text-cairo-600">{u.jobTitle}</div>
                     <div className="text-[10px] text-slate-500">
                       📍 {u.workLocation} • 🕒 {u.shiftSchedule}
+                      {u.dutyDate && ` • 📅 ${u.dutyDate}`}
                     </div>
                   </div>
                 </div>
@@ -349,23 +435,243 @@ export const PeopleTab: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Colleague Modal */}
+      {/* Edit / Replace / Delete Colleague Modal */}
       <QuickModal
         open={Boolean(editUser)}
         onClose={() => setEditUser(null)}
-        title={isManager ? `Edit ${editUser?.name}` : `Request Update for ${editUser?.name}`}
-        subtitle={isManager ? 'Changes save immediately' : 'Sent to manager for approval'}
+        title={
+          replaceMode
+            ? `Replace Account: ${editUser?.name}`
+            : isManager
+            ? `Manage: ${editUser?.name}`
+            : `Request Update for ${editUser?.name}`
+        }
+        subtitle={
+          isManager
+            ? 'Full edit, promote rank, replace colleague, or delete account'
+            : 'Sent to manager for approval'
+        }
       >
         <form onSubmit={handleSaveEdit} className="space-y-3">
+          {isManager && (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReplaceMode(false)}
+                  className={`rounded-xl py-2 text-[11px] font-extrabold border flex items-center justify-center gap-1 ${
+                    !replaceMode
+                      ? 'bg-cairo-800 text-white border-cairo-800'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <Edit3 className="w-3.5 h-3.5" /> Edit / Promote
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplaceMode(true);
+                    setEName('');
+                    setEPhone('');
+                    setESecondaryPhone('');
+                    setELandline('');
+                  }}
+                  className={`rounded-xl py-2 text-[11px] font-extrabold border flex items-center justify-center gap-1 ${
+                    replaceMode
+                      ? 'bg-amber-500 text-white border-amber-500'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  <UserRoundCog className="w-3.5 h-3.5" /> Replace / استبدال
+                </button>
+              </div>
+
+              {replaceMode && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                  Enter the <strong>new colleague&apos;s details</strong> below. Assigned trips &amp; slot will automatically transfer from <strong>{editUser?.name}</strong>.
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Full Name / الاسم</label>
+                <input
+                  required
+                  value={eName}
+                  onChange={(e) => setEName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Job Title / الدرجة الوظيفية</label>
+                <select
+                  value={eJobTitle}
+                  onChange={(e) => setEJobTitle(e.target.value as JobTitle)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                >
+                  {JOB_TITLES.map((j) => (
+                    <option key={j} value={j}>{j}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Primary Phone / الرقم الأساسي</label>
+            <input
+              required={replaceMode}
+              value={ePhone}
+              onChange={(e) => setEPhone(e.target.value)}
+              placeholder="Primary Phone"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+          {isManager && (
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={eSecondaryPhone}
+                onChange={(e) => setESecondaryPhone(e.target.value)}
+                placeholder="Secondary Phone"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                value={eLandline}
+                onChange={(e) => setELandline(e.target.value)}
+                placeholder="Landline"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Location / الموقع</label>
+              <select
+                value={eLoc}
+                onChange={(e) => setELoc(e.target.value as WorkLocation)}
+                className="w-full rounded-xl border border-slate-200 px-2.5 py-2.5 text-xs font-bold"
+              >
+                {WORK_LOCATIONS.map((loc) => (
+                  <option key={loc} value={loc}>{loc}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Duty Date / تاريخ النوبة</label>
+              <input
+                type="date"
+                value={eDutyDate}
+                onChange={(e) => setEDutyDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-2.5 py-2.5 text-xs font-bold"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Shift Schedule / جدول الوردية</label>
+            <input
+              value={eShift}
+              onChange={(e) => setEShift(e.target.value)}
+              placeholder="Shift Schedule (e.g., Morning A 08:00-20:00)"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+          {isManager && (
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="password"
+                value={ePassword}
+                onChange={(e) => setEPassword(e.target.value)}
+                placeholder="Password / كلمة المرور"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                value={eSecurity}
+                onChange={(e) => setESecurity(e.target.value)}
+                placeholder="Security Statement"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className={`w-full rounded-2xl text-white py-3 text-sm font-extrabold ${
+              replaceMode ? 'bg-amber-600 hover:bg-amber-700' : 'bg-cairo-800 hover:bg-cairo-700'
+            }`}
+          >
+            {replaceMode
+              ? 'Replace Account Now / تأكيد الاستبدال'
+              : isManager
+              ? 'Save All Changes / حفظ التعديل'
+              : 'Submit Update Request'}
+          </button>
+
+          {/* Delete Account Section (Managers only, not self) */}
+          {isManager && editUser && editUser.id !== currentUser?.id && (
+            <div className="pt-2 border-t border-slate-200">
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-full rounded-2xl bg-red-50 border border-red-200 text-red-700 py-2.5 text-xs font-extrabold flex items-center justify-center gap-1.5 hover:bg-red-100"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Account / حذف حساب الزميل نهائياً
+                </button>
+              ) : (
+                <div className="rounded-2xl bg-red-50 border border-red-300 p-3 space-y-2">
+                  <p className="text-[11px] font-bold text-red-800 text-center">
+                    هل أنت متأكد من حذف حساب <strong>{editUser.name}</strong> نهائياً؟
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDeleteUser}
+                      className="rounded-xl bg-red-600 text-white py-2 text-xs font-extrabold"
+                    >
+                      Yes, Delete / نعم احذف
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="rounded-xl bg-white border border-slate-200 text-slate-700 py-2 text-xs font-bold"
+                    >
+                      Cancel / إلغاء
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </form>
+      </QuickModal>
+
+      {/* Add New Colleague Modal (Manager) */}
+      <QuickModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title="Add New Colleague / إضافة زميل جديد"
+        subtitle="Default password: 123 (changeable later)"
+      >
+        <form onSubmit={handleAddColleague} className="space-y-3">
           <input
-            value={ePhone}
-            onChange={(e) => setEPhone(e.target.value)}
-            placeholder="Primary Phone"
+            required
+            value={nName}
+            onChange={(e) => setNName(e.target.value)}
+            placeholder="Full Name / الاسم بالكامل *"
             className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
           />
           <select
-            value={eLoc}
-            onChange={(e) => setELoc(e.target.value as WorkLocation)}
+            value={nJobTitle}
+            onChange={(e) => setNJobTitle(e.target.value as JobTitle)}
+            className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+          >
+            {JOB_TITLES.map((j) => (
+              <option key={j} value={j}>{j}</option>
+            ))}
+          </select>
+          <select
+            value={nLoc}
+            onChange={(e) => setNLoc(e.target.value as WorkLocation)}
             className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
           >
             {WORK_LOCATIONS.map((loc) => (
@@ -373,16 +679,37 @@ export const PeopleTab: React.FC = () => {
             ))}
           </select>
           <input
-            value={eShift}
-            onChange={(e) => setEShift(e.target.value)}
-            placeholder="Shift Schedule (e.g., Morning A 08:00-20:00)"
+            required
+            value={nPhone}
+            onChange={(e) => setNPhone(e.target.value)}
+            placeholder="Primary Phone / الرقم الأساسي *"
             className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={nAltPhone}
+              onChange={(e) => setNAltPhone(e.target.value)}
+              placeholder="Secondary Phone"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+            <input
+              value={nLandline}
+              onChange={(e) => setNLandline(e.target.value)}
+              placeholder="Landline"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <input
+            value={nSecurity}
+            onChange={(e) => setNSecurity(e.target.value)}
+            placeholder="Security Statement (default: CAI-STAFF)"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
           />
           <button
             type="submit"
             className="w-full rounded-2xl bg-cairo-800 text-white py-3 text-sm font-extrabold"
           >
-            {isManager ? 'Save Colleague Info' : 'Submit Update Request'}
+            Save Colleague / حفظ الزميل
           </button>
         </form>
       </QuickModal>

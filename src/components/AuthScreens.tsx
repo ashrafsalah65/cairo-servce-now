@@ -29,6 +29,7 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onReplaySplash }) => {
   const [whoAreYou, setWhoAreYou] = useState('');
   const [securityStatement, setSecurityStatement] = useState('');
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   // Registration fields
   const [regName, setRegName] = useState('');
@@ -82,6 +83,7 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onReplaySplash }) => {
     setWhoAreYou(regJobTitle);
     setPassword('');
     setSecurityStatement('');
+    setSuccessMsg(`✅ تم حفظ بيانات "${regName.trim()}" بنجاح! أدخل كلمة المرور والعبارة الأمنية للدخول.`);
     setMode('login');
   };
 
@@ -169,6 +171,12 @@ export const AuthScreens: React.FC<AuthScreensProps> = ({ onReplaySplash }) => {
         {error && (
           <div className="mb-4 rounded-2xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-700">
             ⚠️ {error}
+          </div>
+        )}
+
+        {successMsg && mode === 'login' && (
+          <div className="mb-4 rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-800" dir="rtl">
+            {successMsg}
           </div>
         )}
 

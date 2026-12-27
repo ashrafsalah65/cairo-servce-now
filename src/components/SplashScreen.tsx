@@ -1,26 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { Plane, ArrowRight } from 'lucide-react';
+import { Plane, ArrowRight, Pause, Play } from 'lucide-react';
 
 interface SplashScreenProps {
   onComplete: () => void;
 }
 
+const SPLASH_DURATION_MS = 10000;
+
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
-  const [progress, setProgress] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    const start = Date.now();
-    const duration = 4000;
+    if (paused) return;
     const tick = setInterval(() => {
-      const pct = Math.min(100, ((Date.now() - start) / duration) * 100);
-      setProgress(pct);
-      if (pct >= 100) {
-        clearInterval(tick);
-        onComplete();
-      }
-    }, 50);
+      setElapsed((prev) => {
+        const next = prev + 100;
+        if (next >= SPLASH_DURATION_MS) {
+          clearInterval(tick);
+          setTimeout(onComplete, 0);
+          return SPLASH_DURATION_MS;
+        }
+        return next;
+      });
+    }, 100);
     return () => clearInterval(tick);
-  }, [onComplete]);
+  }, [paused, onComplete]);
+
+  const progress = Math.min(100, (elapsed / SPLASH_DURATION_MS) * 100);
+  const remainingSec = Math.max(0, Math.ceil((SPLASH_DURATION_MS - elapsed) / 1000));
 
   return (
     <div
@@ -54,21 +62,35 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       <div className="absolute inset-0 bg-gradient-to-b from-cairo-900/80 via-cairo-800/35 to-cairo-900/95 pointer-events-none" />
 
       {/* Top branding */}
-      <div className="relative z-10 px-6 pt-10 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 bg-white/15 backdrop-blur-md border border-white/20 px-3.5 py-2 rounded-full">
+      <div className="relative z-10 px-6 pt-10 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md border border-white/20 px-3 py-2 rounded-full">
           <Plane className="w-4 h-4 text-gold-400" />
-          <span className="text-xs font-bold tracking-wider uppercase">Cairo International Airport</span>
+          <span className="text-[11px] font-bold tracking-wider uppercase">Cairo Airport</span>
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onComplete();
-          }}
-          className="text-xs font-bold text-white/90 bg-white/15 hover:bg-white/25 backdrop-blur-md px-3.5 py-1.5 rounded-full transition"
-        >
-          Skip
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setPaused((p) => !p);
+            }}
+            className="text-xs font-bold text-white/90 bg-white/15 hover:bg-white/25 backdrop-blur-md px-3 py-1.5 rounded-full transition flex items-center gap-1"
+            title={paused ? 'Resume countdown' : 'Pause screen'}
+          >
+            {paused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+            <span>{paused ? 'Paused' : `${remainingSec}s`}</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onComplete();
+            }}
+            className="text-xs font-bold text-white/90 bg-white/15 hover:bg-white/25 backdrop-blur-md px-3.5 py-1.5 rounded-full transition"
+          >
+            Skip
+          </button>
+        </div>
       </div>
 
       {/* Center hero: Large Airbus layered over terminal & lounge */}

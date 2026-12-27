@@ -44,6 +44,7 @@ export interface UserAccount {
   shiftSchedule: string;
   shiftStart: string;
   shiftEnd: string;
+  dutyDate?: string;
   vacationTotal: number;
   vacationUsed: number;
   avatarEmoji: string;

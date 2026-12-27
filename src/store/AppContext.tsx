@@ -126,6 +126,8 @@ interface AppContextValue extends PersistedState {
 
   // People & Vacations & Greetings
   updateColleague: (id: string, patch: Partial<UserAccount>) => void;
+  deleteColleague: (id: string) => { ok: boolean; error?: string };
+  replaceColleague: (id: string, replacement: Partial<UserAccount>) => void;
   addColleagueUpdateRequest: (req: Omit<ColleagueUpdateRequest, 'id' | 'status' | 'createdAt'>) => void;
   applyColleagueUpdateRequest: (id: string) => void;
   addVacationRequest: (req: Omit<VacationRequest, 'id' | 'status'>) => void;
@@ -457,9 +459,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateColleague = (id: string, patch: Partial<UserAccount>) => {
     setState((prev) => ({
       ...prev,
-      users: prev.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
+      users: prev.users.map((u) => {
+        if (u.id !== id) return u;
+        const nextTitle = patch.jobTitle || u.jobTitle;
+        return {
+          ...u,
+          ...patch,
+          avatarEmoji: patch.avatarEmoji || (patch.jobTitle ? (isManagerRole(nextTitle) ? '👨‍💼' : '🧑‍💼') : u.avatarEmoji),
+        };
+      }),
+      trips: patch.name
+        ? prev.trips.map((t) => (t.staffId === id ? { ...t, staffName: patch.name! } : t))
+        : prev.trips,
+      vacations: patch.name
+        ? prev.vacations.map((v) => (v.userId === id ? { ...v, userName: patch.name! } : v))
+        : prev.vacations,
     }));
-    notify('Colleague information updated!', 'success');
+    notify('Account information updated!', 'success');
+  };
+
+  const deleteColleague: AppContextValue['deleteColleague'] = (id) => {
+    if (state.users.length <= 1) {
+      notify('Cannot delete the last remaining account.', 'danger');
+      return { ok: false, error: 'Cannot delete the last remaining account.' };
+    }
+    if (id === currentUserId) {
+      notify('Cannot delete the account you are currently logged in with.', 'warning');
+      return { ok: false, error: 'Cannot delete your currently logged-in account.' };
+    }
+    const target = state.users.find((u) => u.id === id);
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.filter((u) => u.id !== id),
+      groups: prev.groups.map((g) => ({
+        ...g,
+        memberIds: g.memberIds.filter((mid) => mid !== id),
+      })),
+    }));
+    notify(`Deleted account: ${target?.name || 'Colleague'}.`, 'danger');
+    return { ok: true };
+  };
+
+  const replaceColleague = (id: string, replacement: Partial<UserAccount>) => {
+    const cleanPatch: Partial<UserAccount> = {
+      ...replacement,
+      avatarEmoji: replacement.jobTitle
+        ? isManagerRole(replacement.jobTitle)
+          ? '👨‍💼'
+          : '🧑‍💼'
+        : undefined,
+    };
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === id ? { ...u, ...cleanPatch } : u)),
+      trips: replacement.name
+        ? prev.trips.map((t) => (t.staffId === id ? { ...t, staffName: replacement.name! } : t))
+        : prev.trips,
+      vacations: replacement.name
+        ? prev.vacations.map((v) => (v.userId === id ? { ...v, userName: replacement.name! } : v))
+        : prev.vacations,
+    }));
+    notify(`Account replaced with ${replacement.name || 'new colleague'}!`, 'success');
   };
 
   const addColleagueUpdateRequest: AppContextValue['addColleagueUpdateRequest'] = (req) => {
@@ -629,6 +689,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createGroup,
         broadcastRapidAlert,
         updateColleague,
+        deleteColleague,
+        replaceColleague,
         addColleagueUpdateRequest,
         applyColleagueUpdateRequest,
         addVacationRequest,
